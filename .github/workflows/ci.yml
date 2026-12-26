@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The Shakespeare tests read an LFS-tracked PDF
+          lfs: true
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      # The embedding tests download a 145 MB model on first run
+      - uses: actions/cache@v4
+        with:
+          path: tests/fixtures/SmolLM-135M.Q8_0.gguf
+          key: smollm-135m-q8_0
+      # The integration tests load the built extension from target/debug
+      - run: cargo build --locked
+      - run: cargo test --locked --features library
